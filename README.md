@@ -12,23 +12,33 @@ Offline inventory and static policy check for MCP (Model Context Protocol) serve
 
 Compared from each project's own README and docs.
 
-- [devlab-group/mcp-scanner](https://github.com/devlab-group/mcp-scanner) (Go, Apache-2.0): scans source trees, npm and PyPI packages and live remote or stdio servers for injection, SSRF, path traversal, poisoned tool descriptions, hidden Unicode and vulnerable dependencies. Its [`known-configs`](https://github.com/devlab-group/mcp-scanner/blob/main/docs/cli.md) command lists servers from Claude Desktop, VS Code and Cursor config paths, and with `--run` connects to them (stdio entries only with `--include-stdio`). It emits SARIF per scanned target. Its documented checks are about the server's behaviour and content; I found no rule for how a client config launches a server (inline secrets in env or headers, unpinned `npx`/`uvx`/container launches, shell wrappers, auto-approval flags, duplicate names across scopes).
+- [devlab-group/mcp-scanner](https://github.com/devlab-group/mcp-scanner) (Go, Apache-2.0): scans source trees, npm and PyPI packages and live remote or stdio servers for injection, SSRF, path traversal, poisoned tool descriptions, hidden Unicode and vulnerable dependencies. Its [`known-configs`](https://github.com/devlab-group/mcp-scanner/blob/master/docs/cli.md) command lists servers from common client config paths (its docs name Claude Desktop, VS Code and Cursor), and with `--run` connects to them (stdio entries only with `--include-stdio`). It emits SARIF per scanned target. Its documented checks are about the server's behaviour and content; I did not find a rule in its docs for how a client config launches a server (inline secrets in env or headers, unpinned `npx`/`uvx`/container launches, shell wrappers, auto-approval flags, duplicate names across scopes).
 - [snyk/agent-scan](https://github.com/snyk/agent-scan) (Python, Apache-2.0): discovers agent configs across many clients, connects to the servers to read tool descriptions, and sends data to the Snyk analysis API for prompt injection, tool poisoning and toxic-flow risks ([scanning docs](https://github.com/snyk/agent-scan/blob/main/docs/scanning.md), [risk reference](https://github.com/snyk/agent-scan/blob/main/docs/risks.md)).
 - [cisco-ai-defense/mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) (Python, Apache-2.0): scans servers with YARA, optional LLM and API analyzers; `--scan-known-configs` connects to servers found in well-known client configs.
 
-mcp-inventory does none of that. It never starts a server or opens a connection, so it needs no network and cannot be harmed by a hostile server. It covers more config locations (Claude Code including managed and plugin files, Codex, Copilot CLI, Windsurf channels, Gemini CLI system settings, Zed), keeps a per-server inventory, and checks the configuration itself with rule ids mapped to the MCP security guide. Use it next to a server scanner, not instead of one.
+mcp-inventory does none of that. It never starts a server or opens a connection, so it needs no network and cannot be harmed by a hostile server. It reads config locations including Claude Code (managed and plugin files), Codex, Copilot CLI, Windsurf channels, Gemini CLI system settings, Zed, keeps a per-server inventory, and checks the configuration itself with rule ids mapped to the MCP security guide. Use it next to a server scanner, not instead of one.
+
+## Status
+
+Early and unreleased. No version is tagged yet, and the Go module is not published to a package registry.
 
 ## Install
 
-```
-go install github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@latest
-```
-
-Or build from source:
+Build from source:
 
 ```
+git clone https://github.com/AbdAlrahmanAlQaroot/mcp-inventory
+cd mcp-inventory
 go build -o mcp-inventory ./cmd/mcp-inventory
 ```
+
+Or install the current main branch with Go:
+
+```
+go install github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@main
+```
+
+Once a release is tagged, `@latest` will work as well.
 
 ## Usage
 
@@ -140,10 +150,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: AbdAlrahmanAlQaroot/mcp-inventory@v0.1.0
+      - uses: AbdAlrahmanAlQaroot/mcp-inventory@main
         with:
           fail-on: error
+          version: main
 ```
+
+Use `@main` (and `version: main`, since the `version` input defaults to `latest`, which needs a tagged release) until a release is tagged. After that, pin the action to a release tag such as `@v0.1.0`.
 
 SARIF locations for project files are repository-relative with `uriBaseId` `%SRCROOT%`. Locations under the home directory use a home-relative path with `uriBaseId` `%HOME%`, and home paths in messages become `~`, so a local SARIF file does not contain the absolute home path. Pass `--absolute-paths` to keep absolute `file://` URIs. The inventory is attached to the run under `properties.inventory`.
 
@@ -153,6 +166,7 @@ SARIF locations for project files are repository-relative with `uriBaseId` `%SRC
 go build ./...
 go vet ./...
 go test ./...
+(cd e2e && go test ./...)
 ```
 
 ## Licence
