@@ -1,0 +1,99 @@
+name: MCP Inventory
+description: Inventory MCP server configs in a repository and report static findings as SARIF for GitHub code scanning
+author: AbdAlrahmanAlQaroot
+branding:
+  icon: shield
+  color: gray-dark
+
+inputs:
+  version:
+    description: mcp-inventory version to install, for example v0.1.0 or latest
+    default: latest
+  path:
+    description: Directory to scan
+    default: .
+  recursive:
+    description: Walk subdirectories of path
+    default: "true"
+  fail-on:
+    description: Fail the job on findings at or above this level (error, warning, note, none)
+    default: warning
+  sarif-file:
+    description: Output SARIF file
+    default: mcp-inventory.sarif
+  upload:
+    description: Upload the SARIF file to GitHub code scanning
+    default: "true"
+  category:
+    description: Code scanning category
+    default: mcp-inventory
+  go-version:
+    description: Go version used to build the binary
+    default: stable
+  extra-args:
+    description: Additional arguments passed to mcp-inventory
+    default: ""
+
+outputs:
+  sarif-file:
+    description: Path of the generated SARIF file
+    value: ${{ steps.scan.outputs.sarif-file }}
+  exit-code:
+    description: Exit code of the scan
+    value: ${{ steps.scan.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v5
+      with:
+        go-version: ${{ inputs.go-version }}
+        cache: false
+
+    - name: Install mcp-inventory
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        bin_dir="${RUNNER_TEMP}/mcp-inventory-bin"
+        mkdir -p "$bin_dir"
+        GOBIN="$bin_dir" go install "github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@${VERSION}"
+        echo "$bin_dir" >> "$GITHUB_PATH"
+
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+        RECURSIVE: ${{ inputs.recursive }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        SARIF_FILE: ${{ inputs.sarif-file }}
+        EXTRA_ARGS: ${{ inputs.extra-args }}
+      run: |
+        set +e
+        args=(scan --no-user --project "$SCAN_PATH" --format sarif --output "$SARIF_FILE" --fail-on "$FAIL_ON")
+        if [ "$RECURSIVE" = "true" ]; then args+=(--recursive); fi
+        if [ -n "$EXTRA_ARGS" ]; then read -r -a extra <<< "$EXTRA_ARGS"; args+=("${extra[@]}"); fi
+        mcp-inventory "${args[@]}"
+        code=$?
+        echo "sarif-file=$SARIF_FILE" >> "$GITHUB_OUTPUT"
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit 0
+
+    - name: Upload SARIF
+      if: ${{ inputs.upload == 'true' && always() && hashFiles(inputs.sarif-file) != '' }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+        category: ${{ inputs.category }}
+
+    - name: Apply exit code
+      shell: bash
+      env:
+        CODE: ${{ steps.scan.outputs.exit-code }}
+      run: |
+        if [ "${CODE:-0}" != "0" ]; then
+          echo "mcp-inventory exited with code ${CODE}"
+          exit "${CODE}"
+        fi
