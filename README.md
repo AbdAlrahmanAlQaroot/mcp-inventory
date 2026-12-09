@@ -3,14 +3,20 @@
 Offline inventory and static policy check for MCP (Model Context Protocol) server configuration files. One static Go binary. It reads config files from disk and nothing else.
 
 - Never starts a server, never connects to a URL, never calls a tool.
-- Finds MCP configs for Claude Code, Claude Desktop, Codex, Cursor, VS Code, Windsurf, Gemini CLI and Zed, at user and project scope.
+- Finds MCP configs for Claude Code, Claude Desktop, Codex, Copilot CLI, Cursor, VS Code, Windsurf, Gemini CLI and Zed, at user, project and system scope.
 - Emits text, JSON or SARIF 2.1.0 (for GitHub code scanning).
 - Secrets are redacted in every output. Env vars and headers are reported by name only.
 - Each rule id maps to a section of the CC0 [MCP Security Best Practices](https://github.com/mcp-security-project/mcp-security-best-practices) guide.
 
-## What it is not
+## How it differs from other MCP scanners
 
-Other tools already scan MCP servers themselves: tool descriptions, prompt injection, tool poisoning, dependency vulnerabilities, live probing. Examples are snyk/agent-scan, cisco-ai-defense/mcp-scanner and devlab-group/mcp-scanner (Go, SARIF, known-config discovery plus source and live scans). mcp-inventory does none of that. It only answers: which MCP servers are configured on this machine or in this repository, and does the configuration itself break basic hygiene (literal secrets, plain http, unpinned launches, shell wrappers, auto-approval). Use it next to a server scanner, not instead of one.
+Compared from each project's own README and docs.
+
+- [devlab-group/mcp-scanner](https://github.com/devlab-group/mcp-scanner) (Go, Apache-2.0): scans source trees, npm and PyPI packages and live remote or stdio servers for injection, SSRF, path traversal, poisoned tool descriptions, hidden Unicode and vulnerable dependencies. Its [`known-configs`](https://github.com/devlab-group/mcp-scanner/blob/main/docs/cli.md) command lists servers from Claude Desktop, VS Code and Cursor config paths, and with `--run` connects to them (stdio entries only with `--include-stdio`). It emits SARIF per scanned target. Its documented checks are about the server's behaviour and content; I found no rule for how a client config launches a server (inline secrets in env or headers, unpinned `npx`/`uvx`/container launches, shell wrappers, auto-approval flags, duplicate names across scopes).
+- [snyk/agent-scan](https://github.com/snyk/agent-scan) (Python, Apache-2.0): discovers agent configs across many clients, connects to the servers to read tool descriptions, and sends data to the Snyk analysis API for prompt injection, tool poisoning and toxic-flow risks ([scanning docs](https://github.com/snyk/agent-scan/blob/main/docs/scanning.md), [risk reference](https://github.com/snyk/agent-scan/blob/main/docs/risks.md)).
+- [cisco-ai-defense/mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) (Python, Apache-2.0): scans servers with YARA, optional LLM and API analyzers; `--scan-known-configs` connects to servers found in well-known client configs.
+
+mcp-inventory does none of that. It never starts a server or opens a connection, so it needs no network and cannot be harmed by a hostile server. It covers more config locations (Claude Code including managed and plugin files, Codex, Copilot CLI, Windsurf channels, Gemini CLI system settings, Zed), keeps a per-server inventory, and checks the configuration itself with rule ids mapped to the MCP security guide. Use it next to a server scanner, not instead of one.
 
 ## Install
 
@@ -42,7 +48,8 @@ Flags:
 - `--fail-on error|warning|note|none` (default `warning`)
 - `--project DIR` (repeatable, default current directory), `--recursive`
 - `--no-user`, `--no-project`
-- `--home DIR`, `--os linux|darwin|windows` (resolve user-level paths for another home or OS)
+- `--home DIR`, `--os linux|darwin|windows` (resolve user-level and system paths for another home or OS)
+- `--absolute-paths` (keep absolute home paths in SARIF)
 - `--client NAME` (repeatable), `--config [CLIENT:]PATH` (repeatable), `--disable-rule ID` (repeatable)
 - `--ignore-errors`
 
@@ -56,25 +63,41 @@ Exit codes:
 
 User scope (relative to the home directory):
 
-- Claude Code: `.claude.json` (top-level `mcpServers` as user scope, `projects[path].mcpServers` as local scope) and `.claude/settings.json` (`enableAllProjectMcpServers`)
+- Claude Code: `.claude.json` (top-level `mcpServers` as user scope, `projects[path].mcpServers` as local scope), `.claude/settings.json` (`enableAllProjectMcpServers`), and plugin files under `.claude/plugins` (`.mcp.json` and `.claude-plugin/plugin.json`)
 - Codex: `.codex/config.toml`, `[mcp_servers.<name>]` tables
 - Cursor: `.cursor/mcp.json`
 - Claude Desktop: `Library/Application Support/Claude/claude_desktop_config.json` (macOS), `AppData/Roaming/Claude/claude_desktop_config.json` (Windows), `.config/Claude/claude_desktop_config.json` (Linux)
 - VS Code: `Code/User/mcp.json` under the same application-data directory, key `servers`
-- Windsurf: `.codeium/windsurf/mcp_config.json`
+- Copilot CLI: `.copilot/mcp-config.json`, key `mcpServers`
+- Windsurf: `.codeium/windsurf/mcp_config.json`, plus the `windsurf-next` and `windsurf-insiders` channel directories
 - Gemini CLI: `.gemini/settings.json`
 - Zed: `.config/zed/settings.json` (`AppData/Roaming/Zed/settings.json` on Windows), key `context_servers`
 
+System scope (absolute locations, read only when user scope is on; with `--home DIR` they are resolved under `DIR` instead of `/`):
+
+- Claude Code managed-mcp.json: `/Library/Application Support/ClaudeCode/` (macOS), `/etc/claude-code/` (Linux and WSL), `C:\Program Files\ClaudeCode\` (Windows)
+- Gemini CLI system settings: `/Library/Application Support/GeminiCli/settings.json` (macOS), `/etc/gemini-cli/settings.json` (Linux), `C:\ProgramData\gemini-cli\settings.json` (Windows)
+
 Project scope (in each project directory):
 
-- `.mcp.json`, `.claude/settings.json`, `.claude/settings.local.json`
+- `.mcp.json`, `.claude/settings.json`, `.claude/settings.local.json`, `.claude-plugin/plugin.json`
 - `.codex/config.toml`
 - `.cursor/mcp.json`
 - `.vscode/mcp.json`
 - `.gemini/settings.json`
 - `.zed/settings.json`
 
-Claude Code, Codex and Cursor locations follow their vendor documentation. The Claude Desktop, VS Code, Windsurf, Gemini CLI and Zed paths follow the clients' commonly documented defaults and should be checked against your client version. Managed or enterprise config locations are not read. JSON files may contain comments and trailing commas.
+Documentation used:
+
+- Claude Code: [MCP](https://code.claude.com/docs/en/mcp) (scopes, plugin `.mcp.json` and `plugin.json`) and [managed MCP](https://code.claude.com/docs/en/managed-mcp) (managed-mcp.json paths)
+- Claude Desktop: [Connect to local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers)
+- VS Code and Copilot: [MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) (`.vscode/mcp.json` and profile `mcp.json` with `servers`; `~/.copilot/mcp-config.json` with `mcpServers`)
+- Windsurf: [Windsurf import settings in the Devin CLI docs](https://docs.devin.ai/cli/reference/configuration/read-config-from) (`~/.codeium/<channel>/mcp_config.json`). Windsurf's own MCP page now redirects to Devin Desktop docs, which describe `.devin/mcp_config.json` and `~/.config/devin/mcp_config.json`; those are not read.
+- Gemini CLI: [MCP servers](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md) and [configuration](https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md) (user, project and system `settings.json`)
+- Zed: [MCP](https://zed.dev/docs/ai/mcp) (`context_servers`) and [configuring Zed](https://github.com/zed-industries/zed/blob/main/docs/src/configuring-zed.md) (`~/.config/zed/settings.json`, `%APPDATA%\Zed\settings.json`, `.zed/settings.json`)
+- Codex: [MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+
+Not confirmed in the docs: the VS Code docs do not give per-OS paths for the profile `mcp.json`, so `Code/User/mcp.json` is the conventional location. The VS Code page also marks `.vscode/mcp.json` and the profile file as deprecated for the Local harness. Cursor paths follow earlier research and were not re-read. Plugin installs are found by walking `.claude/plugins` for those two file names, since the docs give the file names inside a plugin but not the install directory. JSON files may contain comments and trailing commas.
 
 ## Rules
 
@@ -122,13 +145,14 @@ jobs:
           fail-on: error
 ```
 
-SARIF locations for project files are repository-relative with `uriBaseId` `%SRCROOT%`. The inventory is attached to the run under `properties.inventory`.
+SARIF locations for project files are repository-relative with `uriBaseId` `%SRCROOT%`. Locations under the home directory use a home-relative path with `uriBaseId` `%HOME%`, and home paths in messages become `~`, so a local SARIF file does not contain the absolute home path. Pass `--absolute-paths` to keep absolute `file://` URIs. The inventory is attached to the run under `properties.inventory`.
 
 ## Development
 
 ```
 go build ./...
 go vet ./...
+go test ./...
 ```
 
 ## Licence

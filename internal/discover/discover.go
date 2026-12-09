@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -36,9 +37,10 @@ type Options struct {
 	ProjectScope bool
 	Clients      []string
 	Explicit     []string
+	SystemRoot   string
 }
 
-var Clients = []string{"claude-code", "claude-desktop", "codex", "cursor", "gemini-cli", "vscode", "windsurf", "zed"}
+var Clients = []string{"claude-code", "claude-desktop", "codex", "copilot", "cursor", "gemini-cli", "vscode", "windsurf", "zed"}
 
 var skipDirs = map[string]bool{".git": true, "node_modules": true, "vendor": true, ".venv": true, "venv": true, "dist": true, "target": true, "build": true, ".next": true, "__pycache__": true}
 
@@ -54,6 +56,18 @@ func Find(o Options) []Source {
 	}
 	if o.UserScope && o.Home != "" {
 		for _, s := range userSources(o.Home, o.GOOS) {
+			add(s)
+		}
+		for _, s := range pluginSources(o.Home) {
+			add(s)
+		}
+	}
+	if o.UserScope {
+		sysRoot := o.SystemRoot
+		if sysRoot == "" {
+			sysRoot = defaultSystemRoot()
+		}
+		for _, s := range systemSources(sysRoot, o.GOOS) {
 			add(s)
 		}
 	}
@@ -83,6 +97,61 @@ func Find(o Options) []Source {
 		}
 	}
 	return dedupe(existing)
+}
+
+func defaultSystemRoot() string {
+	if runtime.GOOS == "windows" {
+		return `C:\`
+	}
+	return string(filepath.Separator)
+}
+
+func systemSources(root, goos string) []Source {
+	switch goos {
+	case "darwin":
+		return []Source{
+			{Client: "claude-code", Scope: "managed", Path: filepath.Join(root, "Library", "Application Support", "ClaudeCode", "managed-mcp.json"), Format: FormatMCPJSON, Key: "mcpServers"},
+			{Client: "gemini-cli", Scope: "system", Path: filepath.Join(root, "Library", "Application Support", "GeminiCli", "settings.json"), Format: FormatMCPJSON, Key: "mcpServers"},
+		}
+	case "windows":
+		return []Source{
+			{Client: "claude-code", Scope: "managed", Path: filepath.Join(root, "Program Files", "ClaudeCode", "managed-mcp.json"), Format: FormatMCPJSON, Key: "mcpServers"},
+			{Client: "gemini-cli", Scope: "system", Path: filepath.Join(root, "ProgramData", "gemini-cli", "settings.json"), Format: FormatMCPJSON, Key: "mcpServers"},
+		}
+	default:
+		return []Source{
+			{Client: "claude-code", Scope: "managed", Path: filepath.Join(root, "etc", "claude-code", "managed-mcp.json"), Format: FormatMCPJSON, Key: "mcpServers"},
+			{Client: "gemini-cli", Scope: "system", Path: filepath.Join(root, "etc", "gemini-cli", "settings.json"), Format: FormatMCPJSON, Key: "mcpServers"},
+		}
+	}
+}
+
+func pluginSources(home string) []Source {
+	base := filepath.Join(home, ".claude", "plugins")
+	var out []Source
+	if st, err := os.Stat(base); err != nil || !st.IsDir() {
+		return nil
+	}
+	depth := strings.Count(base, string(filepath.Separator))
+	_ = filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if path != base && (d.Name() == ".git" || d.Name() == "node_modules") {
+				return filepath.SkipDir
+			}
+			if strings.Count(path, string(filepath.Separator))-depth > 8 {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Name() == ".mcp.json" || (d.Name() == "plugin.json" && filepath.Base(filepath.Dir(path)) == ".claude-plugin") {
+			out = append(out, Source{Client: "claude-code", Scope: "plugin", Path: path, Format: FormatMCPJSON, Key: "mcpServers"})
+		}
+		return nil
+	})
+	return out
 }
 
 func contains(list []string, v string) bool {
@@ -148,6 +217,7 @@ func projectSources(dir string) []Source {
 		{Client: "claude-code", Scope: "project", Path: filepath.Join(dir, ".mcp.json"), Format: FormatMCPJSON, Key: "mcpServers", Project: dir},
 		{Client: "claude-code", Scope: "project", Path: filepath.Join(dir, ".claude", "settings.json"), Format: FormatClaudeSettings, Project: dir},
 		{Client: "claude-code", Scope: "project-local", Path: filepath.Join(dir, ".claude", "settings.local.json"), Format: FormatClaudeSettings, Project: dir},
+		{Client: "claude-code", Scope: "plugin", Path: filepath.Join(dir, ".claude-plugin", "plugin.json"), Format: FormatMCPJSON, Key: "mcpServers", Project: dir},
 		{Client: "codex", Scope: "project", Path: filepath.Join(dir, ".codex", "config.toml"), Format: FormatCodexTOML, Project: dir},
 		{Client: "cursor", Scope: "project", Path: filepath.Join(dir, ".cursor", "mcp.json"), Format: FormatMCPJSON, Key: "mcpServers", Project: dir},
 		{Client: "vscode", Scope: "project", Path: filepath.Join(dir, ".vscode", "mcp.json"), Format: FormatMCPJSON, Key: "servers", Project: dir},
@@ -177,7 +247,10 @@ func userSources(home, goos string) []Source {
 		{Client: "codex", Scope: "user", Path: filepath.Join(home, ".codex", "config.toml"), Format: FormatCodexTOML},
 		{Client: "cursor", Scope: "user", Path: filepath.Join(home, ".cursor", "mcp.json"), Format: FormatMCPJSON, Key: "mcpServers"},
 		{Client: "vscode", Scope: "user", Path: filepath.Join(appSupport, "Code", "User", "mcp.json"), Format: FormatMCPJSON, Key: "servers"},
+		{Client: "copilot", Scope: "user", Path: filepath.Join(home, ".copilot", "mcp-config.json"), Format: FormatMCPJSON, Key: "mcpServers"},
 		{Client: "windsurf", Scope: "user", Path: filepath.Join(home, ".codeium", "windsurf", "mcp_config.json"), Format: FormatMCPJSON, Key: "mcpServers"},
+		{Client: "windsurf", Scope: "user", Path: filepath.Join(home, ".codeium", "windsurf-next", "mcp_config.json"), Format: FormatMCPJSON, Key: "mcpServers"},
+		{Client: "windsurf", Scope: "user", Path: filepath.Join(home, ".codeium", "windsurf-insiders", "mcp_config.json"), Format: FormatMCPJSON, Key: "mcpServers"},
 		{Client: "gemini-cli", Scope: "user", Path: filepath.Join(home, ".gemini", "settings.json"), Format: FormatMCPJSON, Key: "mcpServers"},
 		{Client: "zed", Scope: "user", Path: zed, Format: FormatZedJSON, Key: "context_servers"},
 	}

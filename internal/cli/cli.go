@@ -46,6 +46,7 @@ Flags for scan:
   --no-user                  skip user-level config files in the home directory
   --no-project               skip project-level config files
   --home DIR                 home directory used to resolve user-level paths
+  --absolute-paths           keep absolute home paths in SARIF locations
   --os NAME                  resolve user-level paths for linux, darwin or windows
   --client NAME              only scan this client, repeatable
   --config [CLIENT:]PATH     scan an explicit config file, repeatable
@@ -99,6 +100,7 @@ func scan(args []string, version string, stdout, stderr io.Writer) int {
 	home := fs.String("home", "", "")
 	goos := fs.String("os", runtime.GOOS, "")
 	ignoreErrors := fs.Bool("ignore-errors", false, "")
+	absPaths := fs.Bool("absolute-paths", false, "")
 	var projects, clients, configs, disabled multi
 	fs.Var(&projects, "project", "")
 	fs.Var(&clients, "client", "")
@@ -147,6 +149,7 @@ func scan(args []string, version string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "invalid --os %q\n", *goos)
 		return ExitError
 	}
+	homeGiven := *home != ""
 	if *home == "" && !*noUser {
 		h, err := os.UserHomeDir()
 		if err != nil {
@@ -171,6 +174,10 @@ func scan(args []string, version string, stdout, stderr io.Writer) int {
 	}
 	root, _ := filepath.Abs(projects[0])
 
+	systemRoot := ""
+	if homeGiven {
+		systemRoot = absHome
+	}
 	sources := discover.Find(discover.Options{
 		Home:         absHome,
 		GOOS:         *goos,
@@ -180,6 +187,7 @@ func scan(args []string, version string, stdout, stderr io.Writer) int {
 		ProjectScope: !*noProject,
 		Clients:      clients,
 		Explicit:     configs,
+		SystemRoot:   systemRoot,
 	})
 	for _, c := range configs {
 		if _, ok := discover.ParseExplicit(c); !ok {
@@ -206,7 +214,7 @@ func scan(args []string, version string, stdout, stderr io.Writer) int {
 	sortInventory(&inv)
 
 	findings := rules.Run(inv, rules.Options{Home: absHome, Disabled: disabledSet})
-	ctx := report.Context{Version: version, Root: root, Home: absHome, Inv: inv, Findings: findings}
+	ctx := report.Context{Version: version, Root: root, Home: absHome, Inv: inv, Findings: findings, AbsolutePaths: *absPaths}
 
 	var w io.Writer = stdout
 	var f *os.File

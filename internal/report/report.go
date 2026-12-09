@@ -23,6 +23,8 @@ type Context struct {
 	Home     string
 	Inv      model.Inventory
 	Findings []model.Finding
+
+	AbsolutePaths bool
 }
 
 type Summary struct {
@@ -54,11 +56,17 @@ func (c Context) display(path string) string {
 	return filepath.ToSlash(path)
 }
 
-func (c Context) sarifURI(path string) (string, bool) {
+func (c Context) sarifURI(path string) (string, string) {
 	if c.Root != "" {
 		if rel, err := filepath.Rel(c.Root, path); err == nil && !strings.HasPrefix(rel, "..") {
 			u := url.URL{Path: filepath.ToSlash(rel)}
-			return u.EscapedPath(), true
+			return u.EscapedPath(), "%SRCROOT%"
+		}
+	}
+	if !c.AbsolutePaths && c.Home != "" {
+		if rel, err := filepath.Rel(c.Home, path); err == nil && !strings.HasPrefix(rel, "..") {
+			u := url.URL{Path: filepath.ToSlash(rel)}
+			return u.EscapedPath(), "%HOME%"
 		}
 	}
 	p := filepath.ToSlash(path)
@@ -66,7 +74,15 @@ func (c Context) sarifURI(path string) (string, bool) {
 		p = "/" + p
 	}
 	u := url.URL{Scheme: "file", Path: p}
-	return u.String(), false
+	return u.String(), ""
+}
+
+func (c Context) scrub(msg string) string {
+	if c.AbsolutePaths || c.Home == "" {
+		return msg
+	}
+	msg = strings.ReplaceAll(msg, c.Home, "~")
+	return strings.ReplaceAll(msg, filepath.ToSlash(c.Home), "~")
 }
 
 func Text(w io.Writer, c Context) error {
@@ -219,17 +235,13 @@ func SARIF(w io.Writer, c Context) error {
 	}
 	results := make([]sarifResult, 0, len(c.Findings))
 	for _, f := range c.Findings {
-		uri, rel := c.sarifURI(f.File)
-		base := ""
-		if rel {
-			base = "%SRCROOT%"
-		}
+		uri, base := c.sarifURI(f.File)
 		h := sha256.Sum256([]byte(strings.Join([]string{f.RuleID, f.Client, f.Scope, f.Server, uri}, "\x00")))
 		results = append(results, sarifResult{
 			RuleID:              f.RuleID,
 			RuleIndex:           index[f.RuleID],
 			Level:               string(f.Level),
-			Message:             sarifMsg{f.Message},
+			Message:             sarifMsg{c.scrub(f.Message)},
 			Locations:           []sarifLocation{newLocation(uri, base, f.Line)},
 			PartialFingerprints: map[string]string{"mcpInventory/v1": hex.EncodeToString(h[:16])},
 			Properties:          map[string]any{"client": f.Client, "scope": f.Scope, "server": f.Server},
@@ -240,10 +252,14 @@ func SARIF(w io.Writer, c Context) error {
 		uri, _ := c.sarifURI(s.File)
 		m := map[string]any{"client": s.Client, "scope": s.Scope, "name": s.Name, "transport": string(s.Transport), "file": uri, "line": s.Line}
 		if s.Command != "" {
-			m["command"] = s.Command
+			m["command"] = c.scrub(s.Command)
 		}
 		if len(s.Args) > 0 {
-			m["args"] = s.Args
+			args := make([]string, len(s.Args))
+			for j, a := range s.Args {
+				args[j] = c.scrub(a)
+			}
+			m["args"] = args
 		}
 		if s.URL != "" {
 			m["url"] = s.URL
@@ -261,12 +277,8 @@ func SARIF(w io.Writer, c Context) error {
 	}
 	notifs := make([]map[string]any, 0, len(c.Inv.Errors))
 	for _, e := range c.Inv.Errors {
-		uri, rel := c.sarifURI(e.File)
-		base := ""
-		if rel {
-			base = "%SRCROOT%"
-		}
-		notifs = append(notifs, map[string]any{"level": "error", "message": sarifMsg{e.Message}, "locations": []sarifLocation{newLocation(uri, base, 1)}})
+		uri, base := c.sarifURI(e.File)
+		notifs = append(notifs, map[string]any{"level": "error", "message": sarifMsg{c.scrub(e.Message)}, "locations": []sarifLocation{newLocation(uri, base, 1)}})
 	}
 	sort.SliceStable(notifs, func(i, j int) bool { return fmt.Sprint(notifs[i]["message"]) < fmt.Sprint(notifs[j]["message"]) })
 	doc := map[string]any{
