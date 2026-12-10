@@ -24,3 +24,22 @@ jobs:
       - name: End-to-end tests
         working-directory: e2e
         run: go test -count=1 ./...
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Run action from checkout
+        id: scan
+        uses: ./
+        with:
+          path: e2e/testdata/action-fixture
+          upload: "false"
+          fail-on: none
+          sarif-file: action-fixture.sarif
+      - name: Assert SARIF has results
+        run: |
+          test -f action-fixture.sarif
+          n=$(jq '[.runs[].results[]] | length' action-fixture.sarif)
+          echo "results: $n"
+          test "$n" -ge 1

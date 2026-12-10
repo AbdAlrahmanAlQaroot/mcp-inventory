@@ -20,7 +20,7 @@ mcp-inventory does none of that. It never starts a server or opens a connection,
 
 ## Status
 
-Early and unreleased. No version is tagged yet, and the Go module is not published to a package registry.
+Early release (v0.1.0).
 
 ## Install
 
@@ -32,13 +32,11 @@ cd mcp-inventory
 go build -o mcp-inventory ./cmd/mcp-inventory
 ```
 
-Or install the current main branch with Go:
+Or install with Go:
 
 ```
-go install github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@main
+go install github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@latest
 ```
-
-Once a release is tagged, `@latest` will work as well.
 
 ## Usage
 
@@ -150,13 +148,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: AbdAlrahmanAlQaroot/mcp-inventory@main
+      - uses: AbdAlrahmanAlQaroot/mcp-inventory@v0.1.0
         with:
           fail-on: error
-          version: main
 ```
 
-Use `@main` (and `version: main`, since the `version` input defaults to `latest`, which needs a tagged release) until a release is tagged. After that, pin the action to a release tag such as `@v0.1.0`.
+The action installs the binary matching its own ref unless the `version` input is set.
 
 SARIF locations for project files are repository-relative with `uriBaseId` `%SRCROOT%`. Locations under the home directory use a home-relative path with `uriBaseId` `%HOME%`, and home paths in messages become `~`, so a local SARIF file does not contain the absolute home path. Pass `--absolute-paths` to keep absolute `file://` URIs. The inventory is attached to the run under `properties.inventory`.
 

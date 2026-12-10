@@ -7,8 +7,8 @@ branding:
 
 inputs:
   version:
-    description: mcp-inventory version to install, for example v0.1.0 or latest
-    default: latest
+    description: Binary version such as v0.1.0 or latest. Empty means the ref the action was called with, falling back to latest
+    default: ""
   path:
     description: Directory to scan
     default: .
@@ -54,11 +54,15 @@ runs:
       shell: bash
       env:
         VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
       run: |
         set -euo pipefail
+        ref="${VERSION:-$ACTION_REF}"
+        ref="${ref:-latest}"
+        echo "Installing mcp-inventory@${ref}"
         bin_dir="${RUNNER_TEMP}/mcp-inventory-bin"
         mkdir -p "$bin_dir"
-        GOBIN="$bin_dir" go install "github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@${VERSION}"
+        GOBIN="$bin_dir" go install "github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@${ref}"
         echo "$bin_dir" >> "$GITHUB_PATH"
 
     - name: Scan
