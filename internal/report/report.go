@@ -300,3 +300,7 @@ func SARIF(w io.Writer, c Context) error {
 	enc.SetIndent("", "  ")
 	return enc.Encode(doc)
 }
+
+func (c Context) DisplayPath(path string) string { return c.display(path) }
+
+func (c Context) Scrub(msg string) string { return c.scrub(msg) }

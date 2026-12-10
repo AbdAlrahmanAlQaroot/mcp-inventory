@@ -45,6 +45,8 @@ mcp-inventory                          scan user-level files and the current dir
 mcp-inventory --format sarif --output mcp.sarif --no-user --project . --recursive
 mcp-inventory --format json
 mcp-inventory --config codex:./config.toml --no-user --no-project
+mcp-inventory snapshot --output mcp-baseline.json
+mcp-inventory --baseline mcp-baseline.json
 mcp-inventory rules
 mcp-inventory version
 ```
@@ -59,7 +61,10 @@ Flags:
 - `--home DIR`, `--os linux|darwin|windows` (resolve user-level and system paths for another home or OS)
 - `--absolute-paths` (keep absolute home paths in SARIF)
 - `--client NAME` (repeatable), `--config [CLIENT:]PATH` (repeatable), `--disable-rule ID` (repeatable)
+- `--baseline FILE` (report capability expansion since a snapshot, see [Drift check](#drift-check))
 - `--ignore-errors`
+
+`snapshot` takes `--output` and the same discovery flags as `scan`.
 
 Exit codes:
 
@@ -124,8 +129,48 @@ Not confirmed in the docs: the VS Code docs do not give per-OS paths for the pro
 - `auto-approve-tools` (warning): Tool calls for this server are approved automatically. Guide: [03-tools-and-content-security.md#approval-and-intent-validation](https://github.com/mcp-security-project/mcp-security-best-practices/blob/main/MCP-Security-Best-Practices/03-tools-and-content-security.md#approval-and-intent-validation)
 - `project-servers-auto-approved` (error): Project-scope MCP servers are approved by default. Guide: [06-local-servers-and-supply-chain.md#inventory-and-governance](https://github.com/mcp-security-project/mcp-security-best-practices/blob/main/MCP-Security-Best-Practices/06-local-servers-and-supply-chain.md#inventory-and-governance)
 - `duplicate-server-name` (warning): Server name defined in more than one scope. Guide: [06-local-servers-and-supply-chain.md#inventory-and-governance](https://github.com/mcp-security-project/mcp-security-best-practices/blob/main/MCP-Security-Best-Practices/06-local-servers-and-supply-chain.md#inventory-and-governance)
+- `drift-new-server` (warning): MCP server added since the baseline. Guide: [06-local-servers-and-supply-chain.md#inventory-and-governance](https://github.com/mcp-security-project/mcp-security-best-practices/blob/main/MCP-Security-Best-Practices/06-local-servers-and-supply-chain.md#inventory-and-governance)
+- `drift-package-changed` (warning): Server package or version changed since the baseline. Guide: [06-local-servers-and-supply-chain.md#dependency-and-artifact-controls](https://github.com/mcp-security-project/mcp-security-best-practices/blob/main/MCP-Security-Best-Practices/06-local-servers-and-supply-chain.md#dependency-and-artifact-controls)
+- `drift-new-remote-host` (warning): Server reaches a remote host not in the baseline. Guide: [04-transport-and-network.md#streamable-http](https://github.com/mcp-security-project/mcp-security-best-practices/blob/main/MCP-Security-Best-Practices/04-transport-and-network.md#streamable-http)
+- `drift-new-env-name` (note): Server receives env vars not in the baseline. Guide: [05-secrets-data-and-privacy.md#credential-isolation](https://github.com/mcp-security-project/mcp-security-best-practices/blob/main/MCP-Security-Best-Practices/05-secrets-data-and-privacy.md#credential-isolation)
+- `drift-new-header-name` (note): Server sends request headers not in the baseline. Guide: [05-secrets-data-and-privacy.md#credential-isolation](https://github.com/mcp-security-project/mcp-security-best-practices/blob/main/MCP-Security-Best-Practices/05-secrets-data-and-privacy.md#credential-isolation)
+- `drift-auto-approve-widened` (warning): Automatic tool approval added or widened since the baseline. Guide: [03-tools-and-content-security.md#approval-and-intent-validation](https://github.com/mcp-security-project/mcp-security-best-practices/blob/main/MCP-Security-Best-Practices/03-tools-and-content-security.md#approval-and-intent-validation)
+- `drift-command-changed` (warning): Server launch command changed since the baseline. Guide: [06-local-servers-and-supply-chain.md#safe-local-server-installation](https://github.com/mcp-security-project/mcp-security-best-practices/blob/main/MCP-Security-Best-Practices/06-local-servers-and-supply-chain.md#safe-local-server-installation)
 
 Disabled servers (`disabled: true` or `enabled = false`) are still checked for literal secrets and TLS settings; other rules skip them.
+
+## Drift check
+
+A scan only sees the configuration as it is now. `snapshot` records the launch surface of every discovered server, and a later scan with `--baseline` reports only what grew since then:
+
+```
+mcp-inventory snapshot --no-user --project . --output mcp-baseline.json
+git add mcp-baseline.json
+mcp-inventory --no-user --project . --baseline mcp-baseline.json --fail-on warning
+```
+
+```
+  WARNING  drift-package-changed  .mcp.json:3
+      Server "search" (claude-code, project scope) package example-search-mcp version changed from 1.0.0 to 1.1.0.
+  ERROR  drift-command-changed  .mcp.json:8
+      Server "notes" (claude-code, project scope) command changed from uvx to bash.
+```
+
+The baseline holds, per server: client, scope, config file (home-redacted), name, transport, command, redacted args, package launcher, name and version or pin, remote hosts from the URL and URL arguments, env var and header names (never values), and the auto-approve setting. It carries a `schemaVersion` and is not meant to be edited by hand. Servers are matched on client, config file and name, so a server moved to another file shows up as new.
+
+Drift rules, all of which respect `--disable-rule`, `--fail-on` and the text, JSON and SARIF formats:
+
+- `drift-new-server` (warning): server added, or enabled after being disabled in the baseline
+- `drift-package-changed` (warning, error when a pin is removed): different package, or a different version or tag
+- `drift-new-remote-host` (warning): host in the URL or in a URL argument that the baseline did not have
+- `drift-new-env-name` (note): env var names added
+- `drift-new-header-name` (note): header names added
+- `drift-auto-approve-widened` (warning, error for all tools): none to a list, or a list to all
+- `drift-command-changed` (warning, error when the new command is a shell): command differs
+
+Removals and narrowing are not reported. Changes to arguments alone, the contents of an auto-approve list, and what a package does at a given version are not compared.
+
+In the GitHub Action, pass `baseline: mcp-baseline.json`.
 
 ## Redaction
 

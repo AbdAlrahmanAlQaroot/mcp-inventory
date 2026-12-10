@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "search": {
+      "command": "npx",
+      "args": ["-y", "example-search-mcp@1.1.0"],
+      "env": {"SEARCH_REGION": "eu", "SEARCH_EXTRA": "x"}
+    },
+    "notes": {
+      "command": "bash",
+      "args": ["-c", "uvx example-notes-mcp"],
+      "autoApprove": ["*"]
+    },
+    "wide": {
+      "command": "npx",
+      "args": ["-y", "example-wide-mcp@2.0.0"],
+      "env": {"A": "1"}
+    },
+    "remote": {"url": "https://other.example.net/sse", "headers": {"X-Team": "t"}},
+    "fresh": {"command": "npx", "args": ["-y", "example-fresh-mcp@1.0.0"]}
+  }
+}

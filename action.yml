@@ -30,6 +30,9 @@ inputs:
   go-version:
     description: Go version used to build the binary
     default: stable
+  baseline:
+    description: Baseline file written by mcp-inventory snapshot. When set, capability expansion since the baseline is reported as drift-* findings
+    default: ""
   extra-args:
     description: Additional arguments passed to mcp-inventory
     default: ""
@@ -73,11 +76,13 @@ runs:
         RECURSIVE: ${{ inputs.recursive }}
         FAIL_ON: ${{ inputs.fail-on }}
         SARIF_FILE: ${{ inputs.sarif-file }}
+        BASELINE: ${{ inputs.baseline }}
         EXTRA_ARGS: ${{ inputs.extra-args }}
       run: |
         set +e
         args=(scan --no-user --project "$SCAN_PATH" --format sarif --output "$SARIF_FILE" --fail-on "$FAIL_ON")
         if [ "$RECURSIVE" = "true" ]; then args+=(--recursive); fi
+        if [ -n "$BASELINE" ]; then args+=(--baseline "$BASELINE"); fi
         if [ -n "$EXTRA_ARGS" ]; then read -r -a extra <<< "$EXTRA_ARGS"; args+=("${extra[@]}"); fi
         mcp-inventory "${args[@]}"
         code=$?
