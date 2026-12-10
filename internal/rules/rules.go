@@ -51,6 +51,13 @@ var All = []Rule{
 	{"auto-approve-tools", "AutoApproveTools", model.LevelWarning, "Tool calls for this server are approved automatically", "autoApprove, alwaysAllow or trust is set for the server, which skips human approval for tool calls. A wildcard or trust-all is reported as an error.", chTools, "approval-and-intent-validation"},
 	{"project-servers-auto-approved", "ProjectServersAutoApproved", model.LevelError, "Project-scope MCP servers are approved by default", "enableAllProjectMcpServers is true, so any .mcp.json committed to a repository starts without an approval prompt.", chSupply, "inventory-and-governance"},
 	{"duplicate-server-name", "DuplicateServerName", model.LevelWarning, "Server name defined in more than one scope", "The same server name exists in several config files for one client. Which definition wins depends on client precedence, so a project file can shadow a user definition.", chSupply, "inventory-and-governance"},
+	{"drift-new-server", "DriftNewServer", model.LevelWarning, "MCP server added since the baseline", "A server that is not in the baseline snapshot now exists in the configuration, or a server that was disabled in the baseline is now enabled.", chSupply, "inventory-and-governance"},
+	{"drift-package-changed", "DriftPackageChanged", model.LevelWarning, "Server package or version changed since the baseline", "The package the server launches changed name or version, or a pinned version became unpinned, so the code that runs differs from the baseline. Removing a pin is reported as an error.", chSupply, "dependency-and-artifact-controls"},
+	{"drift-new-remote-host", "DriftNewRemoteHost", model.LevelWarning, "Server reaches a remote host not in the baseline", "The server URL or a URL argument points to a host that the baseline did not contain.", chNet, "streamable-http"},
+	{"drift-new-env-name", "DriftNewEnvName", model.LevelNote, "Server receives env vars not in the baseline", "The server config passes environment variable names that the baseline did not contain. Only names are compared, never values.", chSecrets, "credential-isolation"},
+	{"drift-new-header-name", "DriftNewHeaderName", model.LevelNote, "Server sends request headers not in the baseline", "The server config sends header names that the baseline did not contain. Only names are compared, never values.", chSecrets, "credential-isolation"},
+	{"drift-auto-approve-widened", "DriftAutoApproveWidened", model.LevelWarning, "Automatic tool approval added or widened since the baseline", "Automatic approval went from none to a list of tools, or to all tools. Approving every tool call is reported as an error.", chTools, "approval-and-intent-validation"},
+	{"drift-command-changed", "DriftCommandChanged", model.LevelWarning, "Server launch command changed since the baseline", "The command that starts the server differs from the baseline. A change to a shell interpreter is reported as an error.", chSupply, "safe-local-server-installation"},
 }
 
 var byID = func() map[string]Rule {
@@ -185,6 +192,16 @@ func Run(inv model.Inventory, o Options) []model.Finding {
 
 	out = append(out, duplicates(inv.Servers, o)...)
 
+	Sort(out)
+	return out
+}
+
+func IsShellLauncher(cmd string) bool {
+	_, ok := shellBins[parse.LauncherBase(cmd)]
+	return ok
+}
+
+func Sort(out []model.Finding) {
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
 		if a.File != b.File {
@@ -198,7 +215,6 @@ func Run(inv model.Inventory, o Options) []model.Finding {
 		}
 		return a.Message < b.Message
 	})
-	return out
 }
 
 func duplicates(servers []model.Server, o Options) []model.Finding {
