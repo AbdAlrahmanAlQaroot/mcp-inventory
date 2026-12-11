@@ -1,22 +1,17 @@
 # mcp-inventory
 
-Offline inventory and static policy check for MCP (Model Context Protocol) server configuration files. One static Go binary. It reads config files from disk and nothing else.
+Lists the MCP servers configured on a machine or in a repo and flags risky configuration (inline secrets, unpinned `npx`/`uvx` launches, auto-approval flags). For people who use AI coding clients and want to audit their MCP setup, or add the check to CI. One static Go binary; offline: it reads config files and never starts a server or opens a connection.
+
+    go install github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@latest
+    mcp-inventory
+
+Output: text, JSON or SARIF 2.1.0. Reads configs for Claude Code, Claude Desktop, Codex, Copilot CLI, Cursor, VS Code, Windsurf, Gemini CLI and Zed. Early release (v0.2.0). A GitHub Action is available; see below.
 
 - Never starts a server, never connects to a URL, never calls a tool.
 - Finds MCP configs for Claude Code, Claude Desktop, Codex, Copilot CLI, Cursor, VS Code, Windsurf, Gemini CLI and Zed, at user, project and system scope.
 - Emits text, JSON or SARIF 2.1.0 (for GitHub code scanning).
 - Secrets are redacted in every output. Env vars and headers are reported by name only.
 - Each rule id maps to a section of the CC0 [MCP Security Best Practices](https://github.com/mcp-security-project/mcp-security-best-practices) guide.
-
-## How it differs from other MCP scanners
-
-Compared from each project's own README and docs.
-
-- [devlab-group/mcp-scanner](https://github.com/devlab-group/mcp-scanner) (Go, Apache-2.0): scans source trees, npm and PyPI packages and live remote or stdio servers for injection, SSRF, path traversal, poisoned tool descriptions, hidden Unicode and vulnerable dependencies. Its [`known-configs`](https://github.com/devlab-group/mcp-scanner/blob/master/docs/cli.md) command lists servers from common client config paths (its docs name Claude Desktop, VS Code and Cursor), and with `--run` connects to them (stdio entries only with `--include-stdio`). It emits SARIF per scanned target. Its documented checks are about the server's behaviour and content; I did not find a rule in its docs for how a client config launches a server (inline secrets in env or headers, unpinned `npx`/`uvx`/container launches, shell wrappers, auto-approval flags, duplicate names across scopes).
-- [snyk/agent-scan](https://github.com/snyk/agent-scan) (Python, Apache-2.0): discovers agent configs across many clients, connects to the servers to read tool descriptions, and sends data to the Snyk analysis API for prompt injection, tool poisoning and toxic-flow risks ([scanning docs](https://github.com/snyk/agent-scan/blob/main/docs/scanning.md), [risk reference](https://github.com/snyk/agent-scan/blob/main/docs/risks.md)).
-- [cisco-ai-defense/mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) (Python, Apache-2.0): scans servers with YARA, optional LLM and API analyzers; `--scan-known-configs` connects to servers found in well-known client configs.
-
-mcp-inventory does none of that. It never starts a server or opens a connection, so it needs no network and cannot be harmed by a hostile server. It reads config locations including Claude Code (managed and plugin files), Codex, Copilot CLI, Windsurf channels, Gemini CLI system settings, Zed, keeps a per-server inventory, and checks the configuration itself with rule ids mapped to the MCP security guide. Use it next to a server scanner, not instead of one.
 
 ## Status
 
@@ -71,6 +66,15 @@ Exit codes:
 - `0`: no findings at or above `--fail-on`
 - `1`: findings at or above `--fail-on`
 - `2`: usage error, or a config file could not be read or parsed (`--ignore-errors` turns the parse case off)
+## How it differs from other MCP scanners
+
+Compared from each project's own README and docs.
+
+- [devlab-group/mcp-scanner](https://github.com/devlab-group/mcp-scanner) (Go, Apache-2.0): scans source trees, npm and PyPI packages and live remote or stdio servers for injection, SSRF, path traversal, poisoned tool descriptions, hidden Unicode and vulnerable dependencies. Its [`known-configs`](https://github.com/devlab-group/mcp-scanner/blob/master/docs/cli.md) command lists servers from common client config paths (its docs name Claude Desktop, VS Code and Cursor), and with `--run` connects to them (stdio entries only with `--include-stdio`). It emits SARIF per scanned target. Its documented checks are about the server's behaviour and content; I did not find a rule in its docs for how a client config launches a server (inline secrets in env or headers, unpinned `npx`/`uvx`/container launches, shell wrappers, auto-approval flags, duplicate names across scopes).
+- [snyk/agent-scan](https://github.com/snyk/agent-scan) (Python, Apache-2.0): discovers agent configs across many clients, connects to the servers to read tool descriptions, and sends data to the Snyk analysis API for prompt injection, tool poisoning and toxic-flow risks ([scanning docs](https://github.com/snyk/agent-scan/blob/main/docs/scanning.md), [risk reference](https://github.com/snyk/agent-scan/blob/main/docs/risks.md)).
+- [cisco-ai-defense/mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) (Python, Apache-2.0): scans servers with YARA, optional LLM and API analyzers; `--scan-known-configs` connects to servers found in well-known client configs.
+
+mcp-inventory does none of that. It never starts a server or opens a connection, so it needs no network and cannot be harmed by a hostile server. It reads config locations including Claude Code (managed and plugin files), Codex, Copilot CLI, Windsurf channels, Gemini CLI system settings, Zed, keeps a per-server inventory, and checks the configuration itself with rule ids mapped to the MCP security guide. Use it next to a server scanner, not instead of one.
 
 ## Config sources
 
