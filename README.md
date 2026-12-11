@@ -5,7 +5,7 @@ Lists the MCP servers configured on a machine or in a repo and flags risky confi
     go install github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@latest
     mcp-inventory
 
-Output: text, JSON or SARIF 2.1.0. Reads configs for Claude Code, Claude Desktop, Codex, Copilot CLI, Cursor, VS Code, Windsurf, Gemini CLI and Zed. Early release (v0.2.0). A GitHub Action is available; see below.
+Early release (v0.2.0). A GitHub Action is available; see below.
 
 - Never starts a server, never connects to a URL, never calls a tool.
 - Finds MCP configs for Claude Code, Claude Desktop, Codex, Copilot CLI, Cursor, VS Code, Windsurf, Gemini CLI and Zed, at user, project and system scope.
@@ -13,24 +13,14 @@ Output: text, JSON or SARIF 2.1.0. Reads configs for Claude Code, Claude Desktop
 - Secrets are redacted in every output. Env vars and headers are reported by name only.
 - Each rule id maps to a section of the CC0 [MCP Security Best Practices](https://github.com/mcp-security-project/mcp-security-best-practices) guide.
 
-## Status
-
-Early release (v0.2.0).
-
 ## Install
 
-Build from source:
+Install with Go (see the top of this page), or build from source:
 
 ```
 git clone https://github.com/AbdAlrahmanAlQaroot/mcp-inventory
 cd mcp-inventory
 go build -o mcp-inventory ./cmd/mcp-inventory
-```
-
-Or install with Go:
-
-```
-go install github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@latest
 ```
 
 ## Usage
