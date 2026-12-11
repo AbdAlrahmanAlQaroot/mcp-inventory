@@ -20,7 +20,7 @@ mcp-inventory does none of that. It never starts a server or opens a connection,
 
 ## Status
 
-Early release (v0.1.0).
+Early release (v0.2.0).
 
 ## Install
 
@@ -193,7 +193,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: AbdAlrahmanAlQaroot/mcp-inventory@v0.1.0
+      - uses: AbdAlrahmanAlQaroot/mcp-inventory@v0.2.0
         with:
           fail-on: error
 ```

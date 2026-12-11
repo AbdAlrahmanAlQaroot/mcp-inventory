@@ -7,7 +7,7 @@ branding:
 
 inputs:
   version:
-    description: Binary version such as v0.1.0 or latest. Empty means the ref the action was called with, falling back to latest
+    description: Binary version such as v0.2.0 or latest. Empty means the ref the action was called with, falling back to latest
     default: ""
   path:
     description: Directory to scan
