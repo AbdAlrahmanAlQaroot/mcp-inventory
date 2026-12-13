@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP server config audit: list MCP servers and flag risky configuration | mcp-inventory</title>
+<meta name="description" content="Unofficial Go CLI that lists MCP servers for Claude Code, Cursor, VS Code and more, and flags inline secrets and unpinned launches. Offline.">
+<link rel="canonical" href="https://abdalrahmanalqaroot.github.io/mcp-inventory/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MCP server config audit: list MCP servers and flag risky configuration | mcp-inventory">
+<meta property="og:description" content="Unofficial Go CLI that lists MCP servers for Claude Code, Cursor, VS Code and more, and flags inline secrets and unpinned launches. Offline.">
+<meta property="og:url" content="https://abdalrahmanalqaroot.github.io/mcp-inventory/">
+<meta property="og:site_name" content="mcp-inventory">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{
+ "@context": "https://schema.org",
+ "@type": "SoftwareSourceCode",
+ "name": "mcp-inventory",
+ "description": "mcp-inventory lists the MCP servers configured on a machine or in a repo and flags risky configuration (inline secrets, unpinned npx/uvx launches, auto-approval flags). For people who use AI coding clients and want to audit their MCP setup, or add the check to CI. One static Go binary; offline: it reads config files and never starts a server or opens a connection. Early release (v0.2.0). Redaction is heuristic: review the output before sharing it.",
+ "codeRepository": "https://github.com/AbdAlrahmanAlQaroot/mcp-inventory",
+ "programmingLanguage": "Go",
+ "license": "https://www.apache.org/licenses/LICENSE-2.0",
+ "url": "https://abdalrahmanalqaroot.github.io/mcp-inventory/",
+ "author": {
+  "@type": "Person",
+  "name": "Abd Alrahman Qaroot"
+ }
+}</script>
+<script type="application/ld+json">{
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
+  {
+   "@type": "Question",
+   "name": "How do I audit MCP server configs for secrets?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Run mcp-inventory. It reads the MCP config files of supported clients and reports literal credentials in env, headers, arguments and URLs (inline-secret-env, inline-secret-header, inline-secret-arg, inline-secret-url). Secrets are redacted in every output."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is there a Go tool that lists MCP servers for Claude Code, Cursor and VS Code?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. go install github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@latest installs one static binary that covers Claude Code, Claude Desktop, Codex, Copilot CLI, Cursor, VS Code, Windsurf, Gemini CLI and Zed. It is an early release (v0.2.0)."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How do I run an MCP config check in GitHub Actions?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Use the composite action with uses: AbdAlrahmanAlQaroot/mcp-inventory@v0.2.0 and fail-on: error. It scans the checked-out repository and uploads SARIF to GitHub code scanning; see GitHub code scanning for the full workflow."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Does mcp-inventory start or connect to my MCP servers?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "No. It reads config files only, so it needs no network and cannot be affected by a hostile server."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How does mcp-inventory compare to other MCP scanners?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Other scanners listed in the README check server behaviour and content, and some connect to servers. mcp-inventory checks how the client configuration launches a server, and the README suggests using it next to a server scanner, not instead of one. See How it differs from other MCP scanners."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How do I detect when an MCP server config changes?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Run mcp-inventory snapshot --output mcp-baseline.json, commit it, then scan with --baseline mcp-baseline.json. Only capability expansion since the snapshot is reported; see Drift check."
+   }
+  }
+ ]
+}</script>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1a1a1a;--mute:#555;--code:#f2f2f2;--link:#0b5fcc;--line:#ddd}
+@media (prefers-color-scheme:dark){:root{--bg:#111;--fg:#e8e8e8;--mute:#aaa;--code:#1e1e1e;--link:#6ea8ff;--line:#333}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+main{max-width:46rem;margin:0 auto;padding:2rem 1rem}
+a{color:var(--link)}
+pre,code{background:var(--code);border-radius:4px;font-family:ui-monospace,monospace}
+code{padding:.1em .3em}
+pre{padding:1rem;overflow-x:auto}
+pre code{padding:0}
+h2{margin-top:2.5rem;border-top:1px solid var(--line);padding-top:1rem}
+.note{color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>mcp-inventory</h1>
+<p>mcp-inventory lists the MCP servers configured on a machine or in a repo and flags risky configuration (inline secrets, unpinned npx/uvx launches, auto-approval flags). For people who use AI coding clients and want to audit their MCP setup, or add the check to CI. One static Go binary; offline: it reads config files and never starts a server or opens a connection. Early release (v0.2.0). Redaction is heuristic: review the output before sharing it.</p>
+<p class="note">Unofficial: not affiliated with any MCP client vendor.</p>
+<h2>Install</h2>
+<pre><code>go install github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@latest
+mcp-inventory</code></pre>
+<h2>Usage</h2>
+<pre><code>mcp-inventory --format sarif --output mcp.sarif --no-user --project . --recursive
+mcp-inventory snapshot --output mcp-baseline.json
+mcp-inventory --baseline mcp-baseline.json</code></pre>
+<h2>FAQ</h2>
+<h3>How do I audit MCP server configs for secrets?</h3>
+<p>Run <code>mcp-inventory</code>. It reads the MCP config files of supported clients and reports literal credentials in env, headers, arguments and URLs (<code>inline-secret-env</code>, <code>inline-secret-header</code>, <code>inline-secret-arg</code>, <code>inline-secret-url</code>). Secrets are redacted in every output.</p>
+<h3>Is there a Go tool that lists MCP servers for Claude Code, Cursor and VS Code?</h3>
+<p>Yes. <code>go install github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@latest</code> installs one static binary that covers Claude Code, Claude Desktop, Codex, Copilot CLI, Cursor, VS Code, Windsurf, Gemini CLI and Zed. It is an early release (v0.2.0).</p>
+<h3>How do I run an MCP config check in GitHub Actions?</h3>
+<p>Use the composite action with <code>uses: AbdAlrahmanAlQaroot/mcp-inventory@v0.2.0</code> and <code>fail-on: error</code>. It scans the checked-out repository and uploads SARIF to GitHub code scanning; see <a href="https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#github-code-scanning">GitHub code scanning</a> for the full workflow.</p>
+<h3>Does mcp-inventory start or connect to my MCP servers?</h3>
+<p>No. It reads config files only, so it needs no network and cannot be affected by a hostile server.</p>
+<h3>How does mcp-inventory compare to other MCP scanners?</h3>
+<p>Other scanners listed in the README check server behaviour and content, and some connect to servers. mcp-inventory checks how the client configuration launches a server, and the README suggests using it next to a server scanner, not instead of one. See <a href="https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#how-it-differs-from-other-mcp-scanners">How it differs from other MCP scanners</a>.</p>
+<h3>How do I detect when an MCP server config changes?</h3>
+<p>Run <code>mcp-inventory snapshot --output mcp-baseline.json</code>, commit it, then scan with <code>--baseline mcp-baseline.json</code>. Only capability expansion since the snapshot is reported; see <a href="https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#drift-check">Drift check</a>.</p>
+<h2>Links</h2>
+<ul>
+<li><a href="https://github.com/AbdAlrahmanAlQaroot/mcp-inventory">GitHub repository</a></li>
+<li><a href="https://abdalrahmanalqaroot.github.io/mcp-inventory/llms.txt">llms.txt</a></li>
+<li><a href="https://pkg.go.dev/github.com/AbdAlrahmanAlQaroot/mcp-inventory">Package page on pkg.go.dev</a></li>
+</ul>
+<p class="note">Apache-2.0 for the code.</p>
+</main>
+</body>
+</html>

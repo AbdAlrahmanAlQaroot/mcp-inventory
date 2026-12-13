@@ -1,0 +1,26 @@
+# mcp-inventory
+
+> mcp-inventory lists the MCP servers configured on a machine or in a repo and flags risky configuration (inline secrets, unpinned npx/uvx launches, auto-approval flags). It is for people who use AI coding clients and want to audit their MCP setup, or add the check to CI. It is one static Go binary, works offline (it reads config files and never starts a server or opens a connection), and is licensed Apache-2.0. Early release (v0.2.0).
+
+It finds MCP configs for Claude Code, Claude Desktop, Codex, Copilot CLI, Cursor, VS Code, Windsurf, Gemini CLI and Zed, and emits text, JSON or SARIF 2.1.0. Secrets are redacted in every output.
+
+Install: `go install github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@latest`
+
+## Docs
+
+- [README](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory/blob/main/README.md): overview, install and usage
+- [Usage and flags](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#usage): command-line flags and exit codes
+- [Config sources](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#config-sources): which client config files are read at user, project and system scope
+- [Rules](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#rules): rule ids, severities and mapping to the MCP Security Best Practices guide
+- [Drift check](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#drift-check): snapshot a baseline and report capability expansion
+- [Redaction](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#redaction): how secrets are handled in output
+- [GitHub code scanning](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#github-code-scanning): using the composite action and uploading SARIF
+- [FAQ](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#faq): common questions
+
+## Optional
+
+- [action.yml](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory/blob/main/action.yml): GitHub Action definition
+- [CLI entry point](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory/blob/main/cmd/mcp-inventory/main.go): main package
+- [Rules source](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory/blob/main/internal/rules/rules.go): rule implementations
+- [How it differs from other MCP scanners](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#how-it-differs-from-other-mcp-scanners): comparison with server-side scanners
+- [LICENSE](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory/blob/main/LICENSE): Apache-2.0
