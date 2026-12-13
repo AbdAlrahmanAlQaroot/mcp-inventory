@@ -205,6 +205,32 @@ go test ./...
 (cd e2e && go test ./...)
 ```
 
+## FAQ
+
+### How do I audit MCP server configs for secrets?
+
+Run `mcp-inventory`. It reads the MCP config files of supported clients and reports literal credentials in env, headers, arguments and URLs (`inline-secret-env`, `inline-secret-header`, `inline-secret-arg`, `inline-secret-url`). Secrets are redacted in every output.
+
+### Is there a Go tool that lists MCP servers for Claude Code, Cursor and VS Code?
+
+Yes. `go install github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-inventory@latest` installs one static binary that covers Claude Code, Claude Desktop, Codex, Copilot CLI, Cursor, VS Code, Windsurf, Gemini CLI and Zed. It is an early release (v0.2.0).
+
+### How do I run an MCP config check in GitHub Actions?
+
+Use the composite action with `uses: AbdAlrahmanAlQaroot/mcp-inventory@v0.2.0` and `fail-on: error`. It scans the checked-out repository and uploads SARIF to GitHub code scanning; see [GitHub code scanning](#github-code-scanning) for the full workflow.
+
+### Does mcp-inventory start or connect to my MCP servers?
+
+No. It reads config files only, so it needs no network and cannot be affected by a hostile server.
+
+### How does mcp-inventory compare to other MCP scanners?
+
+Other scanners listed in the README check server behaviour and content, and some connect to servers. mcp-inventory checks how the client configuration launches a server, and the README suggests using it next to a server scanner, not instead of one. See [How it differs from other MCP scanners](#how-it-differs-from-other-mcp-scanners).
+
+### How do I detect when an MCP server config changes?
+
+Run `mcp-inventory snapshot --output mcp-baseline.json`, commit it, then scan with `--baseline mcp-baseline.json`. Only capability expansion since the snapshot is reported; see [Drift check](#drift-check).
+
 ## Licence
 
 Apache-2.0 for the code. The rule mappings link to the MCP Security Best Practices guide, which is CC0-1.0.
