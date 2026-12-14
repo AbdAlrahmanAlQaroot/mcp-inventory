@@ -12,7 +12,7 @@ Install: `go install github.com/AbdAlrahmanAlQaroot/mcp-inventory/cmd/mcp-invent
 - [Usage and flags](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#usage): command-line flags and exit codes
 - [Config sources](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#config-sources): which client config files are read at user, project and system scope
 - [Rules](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#rules): rule ids, severities and mapping to the MCP Security Best Practices guide
-- [Drift check](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#drift-check): snapshot a baseline and report capability expansion
+- [Drift check](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#drift-check): snapshot a baseline and add drift findings for capability expansion to the normal scan
 - [Redaction](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#redaction): how secrets are handled in output
 - [GitHub code scanning](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#github-code-scanning): using the composite action and uploading SARIF
 - [FAQ](https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#faq): common questions
