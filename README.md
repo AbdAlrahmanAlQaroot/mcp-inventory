@@ -46,7 +46,7 @@ Flags:
 - `--home DIR`, `--os linux|darwin|windows` (resolve user-level and system paths for another home or OS)
 - `--absolute-paths` (keep absolute home paths in SARIF)
 - `--client NAME` (repeatable), `--config [CLIENT:]PATH` (repeatable), `--disable-rule ID` (repeatable)
-- `--baseline FILE` (report capability expansion since a snapshot, see [Drift check](#drift-check))
+- `--baseline FILE` (add drift findings for capability expansion since a snapshot to the normal scan, see [Drift check](#drift-check))
 - `--ignore-errors`
 
 `snapshot` takes `--output` and the same discovery flags as `scan`.
@@ -135,7 +135,7 @@ Disabled servers (`disabled: true` or `enabled = false`) are still checked for l
 
 ## Drift check
 
-A scan only sees the configuration as it is now. `snapshot` records the launch surface of every discovered server, and a later scan with `--baseline` reports only what grew since then:
+A scan only sees the configuration as it is now. `snapshot` records the launch surface of every discovered server, and a later scan with `--baseline` adds drift findings for what grew since then on top of the usual hygiene findings:
 
 ```
 mcp-inventory snapshot --no-user --project . --output mcp-baseline.json
@@ -229,7 +229,7 @@ Other scanners listed in the README check server behaviour and content, and some
 
 ### How do I detect when an MCP server config changes?
 
-Run `mcp-inventory snapshot --output mcp-baseline.json`, commit it, then scan with `--baseline mcp-baseline.json`. Only capability expansion since the snapshot is reported; see [Drift check](#drift-check).
+Run `mcp-inventory snapshot --output mcp-baseline.json`, commit it, then scan with `--baseline mcp-baseline.json`. The scan adds drift findings for capability expansion since the snapshot on top of the usual hygiene findings; see [Drift check](#drift-check).
 
 ## Licence
 

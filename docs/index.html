@@ -75,7 +75,7 @@
    "name": "How do I detect when an MCP server config changes?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Run mcp-inventory snapshot --output mcp-baseline.json, commit it, then scan with --baseline mcp-baseline.json. Only capability expansion since the snapshot is reported; see Drift check."
+    "text": "Run mcp-inventory snapshot --output mcp-baseline.json, commit it, then scan with --baseline mcp-baseline.json. The scan adds drift findings for capability expansion since the snapshot on top of the usual hygiene findings; see Drift check."
    }
   }
  ]
@@ -118,7 +118,7 @@ mcp-inventory --baseline mcp-baseline.json</code></pre>
 <h3>How does mcp-inventory compare to other MCP scanners?</h3>
 <p>Other scanners listed in the README check server behaviour and content, and some connect to servers. mcp-inventory checks how the client configuration launches a server, and the README suggests using it next to a server scanner, not instead of one. See <a href="https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#how-it-differs-from-other-mcp-scanners">How it differs from other MCP scanners</a>.</p>
 <h3>How do I detect when an MCP server config changes?</h3>
-<p>Run <code>mcp-inventory snapshot --output mcp-baseline.json</code>, commit it, then scan with <code>--baseline mcp-baseline.json</code>. Only capability expansion since the snapshot is reported; see <a href="https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#drift-check">Drift check</a>.</p>
+<p>Run <code>mcp-inventory snapshot --output mcp-baseline.json</code>, commit it, then scan with <code>--baseline mcp-baseline.json</code>. The scan adds drift findings for capability expansion since the snapshot on top of the usual hygiene findings; see <a href="https://github.com/AbdAlrahmanAlQaroot/mcp-inventory#drift-check">Drift check</a>.</p>
 <h2>Links</h2>
 <ul>
 <li><a href="https://github.com/AbdAlrahmanAlQaroot/mcp-inventory">GitHub repository</a></li>
